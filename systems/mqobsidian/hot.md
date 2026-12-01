@@ -32,7 +32,7 @@ stängda. NotebookLM är fortfarande opt-in och valfri, inte provider.
 ## Most important facts
 - `mq-agent` äger context selection, pack-generation, runtime-writer och CLI.
   `mqobsidian` äger schemas, durable notes, templates och public-safe examples.
-- `.mq/repo-contract.json` deklarerar 34 kontrakt. Ett odeklarerat schema äger
+- `.mq/repo-contract.json` deklarerar 35 kontrakt. Ett odeklarerat schema äger
   inget (#103) — registret och `schemas/` grindas mot varandra.
 - `mq.model-route-outcome.v1` är kanoniskt här, inte löst från ett sibling
   `mq-agent`-checkout; mq-agent vendorar en grindad kopia.

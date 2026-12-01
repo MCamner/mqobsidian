@@ -78,15 +78,35 @@ MQ_AGENT_ROUTE_OUTCOMES="$MQ_OBSIDIAN_DIR/routing/outcomes.jsonl" \
   mq-agent route report --json
 ```
 
-To transfer outcomes mq-agent has already recorded locally:
+## Transfer a runtime store
+
+`--from-jsonl` moves every record mq-agent has recorded locally through the
+same gate. Without `--apply` it only compares the two stores and writes nothing:
 
 ```bash
-while IFS= read -r line; do
-  echo "$line" | python3 scripts/record-routing-outcome.py
-done < ~/.mq-agent/route-outcomes.jsonl
+python3 scripts/record-routing-outcome.py --from-jsonl ~/.mq-agent/route-outcomes.jsonl
+python3 scripts/record-routing-outcome.py --from-jsonl ~/.mq-agent/route-outcomes.jsonl --apply
 ```
 
-Identical records are idempotent, so re-running is safe.
+- Identity is `run_id`. A record without one is identified by its full
+  content, so a conflict cannot be detected for it.
+- A record whose identity is already in history with identical content is
+  counted as already present. The same identity with different content is a
+  conflict: it is reported and never appended.
+- Invalid, unknown-field and sensitive records are rejected with their line
+  number and reason; valid records in the same run are still added. The run
+  then exits 1.
+- Every existing history line is validated first. One invalid line aborts the
+  transfer with nothing written (exit 2), including a torn last line left by a
+  process killed mid-write; history is never repaired automatically.
+- All new records land in one locked, fsynced append. A rerun adds nothing.
+- Source and destination must be different files.
+
+The report counts examined, added, already present, rejected, conflicting,
+source-only and destination-only records. Every `--apply` attempt is recorded
+in `routing/transfer-status.json` (`routing-transfer-status.v1`, local and
+gitignored). The record holds counts only, never paths or record contents. It
+says a transfer ran, not that the stores are in sync; run the check for that.
 
 Reports must continue to distinguish attempted, schema-valid, verified,
 agent-accepted, operator-accepted, and escalated outcomes. Stored evidence does

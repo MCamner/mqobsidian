@@ -1,0 +1,16 @@
+{
+  "schema": "routing-transfer-status.v1",
+  "source": "mqobsidian-routing-transfer",
+  "attempted_at": "2026-12-01T15:00:00Z",
+  "ok": false,
+  "counts": {
+    "examined": 12,
+    "added": 9,
+    "already_present": 2,
+    "rejected": 1,
+    "conflicts": 0,
+    "source_only": 0,
+    "destination_only": 0
+  },
+  "error": null
+}

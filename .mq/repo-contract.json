@@ -37,7 +37,8 @@
     "mq.skill_profile.v1",
     "mq.skill_route.v1",
     "mq.semantic_refresh.v1",
-    "export_refresh_status.v1"
+    "export_refresh_status.v1",
+    "routing_transfer_status.v1"
   ],
   "release_mode": "pull_request",
   "notes": "Each declared contract is backed by an owned schema file under schemas/<name>.v1.json (dash form). Consumer repos may validate against these shapes but must not redefine them locally."

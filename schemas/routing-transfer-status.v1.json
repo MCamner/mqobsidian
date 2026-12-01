@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "routing-transfer-status.v1",
+  "description": "Outcome of the last applied routing-outcome transfer into routing/outcomes.jsonl. Local state written by `record-routing-outcome.py --from-jsonl --apply`. It records an attempt, not that the stores are in sync: drift is computed fresh by a check. It never carries paths or record contents.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "source",
+    "attempted_at",
+    "ok",
+    "counts",
+    "error"
+  ],
+  "properties": {
+    "schema": {
+      "const": "routing-transfer-status.v1"
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attempted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ok": {
+      "type": "boolean",
+      "description": "True only when nothing was rejected or conflicted and the transfer was not aborted."
+    },
+    "counts": {
+      "description": "Null when the transfer aborted before examining records, e.g. corrupt history.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "examined",
+            "added",
+            "already_present",
+            "rejected",
+            "conflicts",
+            "source_only",
+            "destination_only"
+          ],
+          "properties": {
+            "examined": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "added": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "already_present": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rejected": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "conflicts": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "source_only": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Valid source records still absent from history after this attempt."
+            },
+            "destination_only": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "History records whose identity is not in the source."
+            }
+          }
+        }
+      ]
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why the transfer aborted; null when it ran to completion."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "ok": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "error": {
+            "type": "null"
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "rejected": {
+                "const": 0
+              },
+              "conflicts": {
+                "const": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "counts": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "ok": {
+            "const": false
+          },
+          "error": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ok": {
+            "const": false
+          }
+        }
+      },
+      "then": {
+        "anyOf": [
+          {
+            "properties": {
+              "error": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          {
+            "properties": {
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "rejected": {
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "conflicts": {
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

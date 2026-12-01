@@ -22,7 +22,7 @@ memory. Det kör inte workflows och ska inte ersätta `mq-agent` eller `mq-mcp`.
 (DEC-007). `v0.4.0` (2026-09-11) stängde Execution and Routing Contract
 Integrity: ADR-010 delade routing per modellanrop, `mq.model-route-outcome.v1`
 är kanoniskt här, `application` och `execution_run_id` skiljer tillämpad routing
-från råd, och `.mq/repo-contract.json` deklarerar 34 kontrakt som grindas mot
+från råd, och `.mq/repo-contract.json` deklarerar 35 kontrakt som grindas mot
 `schemas/` i båda riktningar. Task-aware skill selection har kontrakt men ingen
 exekvering här. Fallback recording (#134) och divergensrapporten
 (`mq-agent route divergence`) finns; det human-gated policylagret (v2.7) är
