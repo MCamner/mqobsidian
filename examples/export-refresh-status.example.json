@@ -1,0 +1,10 @@
+{
+  "schema": "export-refresh-status.v1",
+  "source": "mqobsidian-export",
+  "attempted_at": "2026-12-01T09:30:00Z",
+  "ok": false,
+  "problems": [
+    "inbox-manifest.json: items[0].status is not one of ['observed', 'candidate']"
+  ],
+  "bundle_generated_at": "2026-11-30T08:00:00Z"
+}

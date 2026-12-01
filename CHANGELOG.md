@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- `memory_cli export` refreshes the canonical export bundle explicitly: a check
+  by default, `--apply` to rebuild from source. Every applied attempt, success
+  or failure, is recorded as the new `export-refresh-status.v1` in
+  `memory/local/export-refresh.json`, so a refresh that did not happen is
+  visible. The builder now restores the previous bundle when it is interrupted
+  between moving the old bundle aside and placing the new one; before, that
+  window left consumers with no bundle at all.
+
 - `context-pack.v1` gains optional provenance frontmatter so a reader can tell
   whether a task pack still describes what it was built from: `task_class`,
   `source_commit` and `source_state` (`clean` or `dirty`) for the primary

@@ -342,7 +342,14 @@ def rebuild() -> list[str]:
             shutil.rmtree(previous)
         if EXPORTS.exists():
             os.replace(EXPORTS, previous)
-        os.replace(staging, EXPORTS)
+        try:
+            os.replace(staging, EXPORTS)
+        except BaseException:
+            # Interrupted between the two moves: put the old bundle back so
+            # consumers never see no bundle at all.
+            if previous.exists() and not EXPORTS.exists():
+                os.replace(previous, EXPORTS)
+            raise
         staging = None  # consumed by the replace
         if previous.exists():
             shutil.rmtree(previous)
