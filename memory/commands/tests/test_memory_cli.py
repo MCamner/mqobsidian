@@ -550,3 +550,113 @@ def test_unrecoverable_rebuild_marks_drift_and_fails_closed(tmp_path, capsys, mo
     # The index must now admit it is not current, on every surface.
     index = json.loads((tmp_path / "exports" / "truth-export-index.json").read_text())
     assert index["surfaces"] and all(s["drift"] is True for s in index["surfaces"])
+
+
+# --- export: explicit refresh of the canonical bundle with a recorded outcome ---
+
+def _export_args(tmp_path, args: list[str]) -> list[str]:
+    """Transition fixture args, minus transition-only flags, plus a status file."""
+    keep = []
+    skip = False
+    for item in args:
+        if skip:
+            skip = False
+            continue
+        if item == "--learn-dir":
+            skip = True
+            continue
+        keep.append(item)
+    return [*keep, "--status-file", str(tmp_path / "export-refresh.json")]
+
+
+def _status_record(tmp_path) -> dict:
+    return json.loads((tmp_path / "export-refresh.json").read_text())
+
+
+def _validate_record(record: dict) -> None:
+    from jsonschema import Draft202012Validator, FormatChecker
+
+    schema_path = Path(cli.VAULT) / "schemas" / "export-refresh-status.v1.json"
+    schema = json.loads(schema_path.read_text())
+    errors = list(Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(record))
+    assert errors == [], [e.message for e in errors]
+
+
+def test_export_check_validates_and_writes_nothing(tmp_path, capsys):
+    _, args = _seed_transition(tmp_path)
+    published = (tmp_path / "exports" / "truth-export-index.json").read_text()
+    rc, doc = _run(capsys, ["export", "--json", *_export_args(tmp_path, args)])
+    assert rc == 0, doc
+    assert doc["mode"] == "check" and doc["ok"] is True and doc["problems"] == []
+    assert (tmp_path / "exports" / "truth-export-index.json").read_text() == published
+    assert not (tmp_path / "export-refresh.json").exists()
+
+
+def test_export_apply_rebuilds_and_records_success(tmp_path, capsys):
+    _, args = _seed_transition(tmp_path)
+    before = json.loads((tmp_path / "exports" / "truth-export-index.json").read_text())
+    rc, doc = _run(capsys, ["export", "--apply", "--json", *_export_args(tmp_path, args)])
+    assert rc == 0, doc
+    assert doc["mode"] == "applied" and doc["ok"] is True
+
+    index = json.loads((tmp_path / "exports" / "truth-export-index.json").read_text())
+    assert index["generated_at"] >= before["generated_at"]
+    record = _status_record(tmp_path)
+    _validate_record(record)
+    assert record["ok"] is True and record["problems"] == []
+    assert record["bundle_generated_at"] == index["generated_at"]
+    assert doc["record"] == record
+
+
+def test_export_apply_validation_failure_keeps_bundle_and_records_it(tmp_path, capsys, monkeypatch):
+    _, args = _seed_transition(tmp_path)
+    published = (tmp_path / "exports" / "truth-export-index.json").read_text()
+    builder = cli._builder()
+    builder.rebuild = lambda: ["inbox-manifest.json: synthetic validation failure"]
+    monkeypatch.setattr(cli, "_builder", lambda: builder)
+
+    rc, doc = _run(capsys, ["export", "--apply", "--json", *_export_args(tmp_path, args)])
+    assert rc == 1
+    assert doc["ok"] is False
+    assert (tmp_path / "exports" / "truth-export-index.json").read_text() == published
+    record = _status_record(tmp_path)
+    _validate_record(record)
+    assert record["ok"] is False
+    assert record["problems"] == ["inbox-manifest.json: synthetic validation failure"]
+    # The record names the bundle consumers still see, not the one that failed.
+    assert record["bundle_generated_at"] == json.loads(published)["generated_at"]
+
+
+def test_export_apply_interrupted_refresh_is_recorded(tmp_path, capsys, monkeypatch):
+    _, args = _seed_transition(tmp_path)
+    published = (tmp_path / "exports" / "truth-export-index.json").read_text()
+    builder = cli._builder()
+
+    def interrupted() -> list[str]:
+        raise OSError("synthetic interruption")
+
+    builder.rebuild = interrupted
+    monkeypatch.setattr(cli, "_builder", lambda: builder)
+
+    rc, doc = _run(capsys, ["export", "--apply", "--json", *_export_args(tmp_path, args)])
+    assert rc == 1
+    assert (tmp_path / "exports" / "truth-export-index.json").read_text() == published
+    record = _status_record(tmp_path)
+    _validate_record(record)
+    assert record["ok"] is False
+    assert record["problems"] == ["OSError: synthetic interruption"]
+
+
+def test_export_apply_without_any_bundle_records_null_generated_at(tmp_path, capsys, monkeypatch):
+    _, args = _seed_transition(tmp_path)
+    for path in (tmp_path / "exports").iterdir():
+        path.unlink()
+    builder = cli._builder()
+    builder.rebuild = lambda: ["synthetic failure"]
+    monkeypatch.setattr(cli, "_builder", lambda: builder)
+
+    rc, _ = _run(capsys, ["export", "--apply", "--json", *_export_args(tmp_path, args)])
+    assert rc == 1
+    record = _status_record(tmp_path)
+    _validate_record(record)
+    assert record["bundle_generated_at"] is None

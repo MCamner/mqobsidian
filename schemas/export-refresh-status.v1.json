@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "export-refresh-status.v1",
+  "description": "Outcome of the last explicit canonical export refresh. Local state written by `memory_cli export --apply`; read by status consumers. It records an attempt, not freshness: consumers judge age from the bundle itself.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "source", "attempted_at", "ok", "problems", "bundle_generated_at"],
+  "properties": {
+    "schema": {"const": "export-refresh-status.v1"},
+    "source": {"type": "string", "minLength": 1},
+    "attempted_at": {"type": "string", "format": "date-time"},
+    "ok": {"type": "boolean"},
+    "problems": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "Validation problems or the interruption that stopped the refresh. Empty exactly when ok is true."
+    },
+    "bundle_generated_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "generated_at of the bundle consumers see after this attempt: the new one on success, the previous one on failure, null when none exists."
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"ok": {"const": true}}},
+      "then": {"properties": {"problems": {"maxItems": 0}, "bundle_generated_at": {"type": "string"}}},
+      "else": {"properties": {"problems": {"minItems": 1}}}
+    }
+  ]
+}

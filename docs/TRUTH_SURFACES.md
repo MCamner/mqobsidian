@@ -37,6 +37,24 @@ Materialized manifests live under the consumer's local vault root (e.g.
 (`examples/*-manifest.example.json`) are tracked (ADR-006). Every path in a
 surface is vault-relative — never absolute or machine-specific.
 
+### Refreshing the bundle
+
+`memory_cli export` is the explicit refresh entrypoint. Without `--apply` it
+builds and validates into a scratch directory and writes nothing. With
+`--apply` it rebuilds `exports/` from source through the builder's validated
+swap; a failed or interrupted refresh leaves the previous bundle in place. Every
+`--apply` attempt is recorded in `memory/local/export-refresh.json`
+(`export-refresh-status.v1`, local and gitignored): when it ran, whether it
+succeeded, its problems and the `generated_at` of the bundle consumers now see.
+The record states that a refresh happened, not that the bundle is fresh;
+consumers still judge age from the bundle against `max_manifest_age_seconds`.
+No timestamp is ever refreshed without a full rebuild from source.
+
+```bash
+uv --directory memory run python commands/memory_cli.py export          # check only
+uv --directory memory run python commands/memory_cli.py export --apply  # publish
+```
+
 The sole well-known runtime entrypoint is
 `$MQ_OBSIDIAN_DIR/exports/truth-export-index.json`. Inbox evidence is
 authoritative only when its exact `ref` resolves in the

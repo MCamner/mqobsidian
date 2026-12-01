@@ -319,6 +319,35 @@ class BuildTruthExportsTests(unittest.TestCase):
                 module.load_scores()
             self.assertEqual(json.loads(sentinel.read_text()), {"previous": True})
 
+    def test_interrupted_swap_restores_the_previous_bundle(self) -> None:
+        # The swap moves exports/ aside before the new bundle takes its place.
+        # A failure in between must not leave consumers with no bundle at all.
+        module = _builder_module()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _seed(module, root)
+            exports = root / "exports"
+            module.EXPORTS = exports
+            self.assertEqual(module.rebuild(), [])
+            published = (exports / "truth-export-index.json").read_text()
+
+            real_replace = module.os.replace
+
+            def failing_replace(src, dst):
+                if Path(dst) == exports and Path(src) != exports.with_name("exports.previous"):
+                    raise OSError("synthetic interruption during swap")
+                return real_replace(src, dst)
+
+            module.os.replace = failing_replace
+            try:
+                with self.assertRaises(OSError):
+                    module.rebuild()
+            finally:
+                module.os.replace = real_replace
+
+            self.assertEqual((exports / "truth-export-index.json").read_text(), published)
+            self.assertFalse(exports.with_name("exports.previous").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

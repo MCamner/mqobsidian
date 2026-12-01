@@ -466,6 +466,76 @@ def cmd_transition(args) -> int:
     return 1
 
 
+EXPORT_STATUS = VAULT / "memory" / "local" / "export-refresh.json"
+
+
+def _published_generated_at(exports: Path) -> str | None:
+    """generated_at of the bundle consumers would read now, or None."""
+    try:
+        index = json.loads((exports / "truth-export-index.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    stamp = index.get("generated_at") if isinstance(index, dict) else None
+    return stamp if isinstance(stamp, str) and stamp else None
+
+
+def _write_atomic(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def cmd_export(args) -> int:
+    """Refresh the canonical export bundle. Check by default; --apply publishes.
+
+    The check builds and validates into a scratch directory and writes nothing.
+    --apply rebuilds from source through the builder's validated swap and
+    records the outcome as `export-refresh-status.v1`, success or failure, so a
+    refresh that did not happen is visible rather than silent.
+    """
+    import tempfile
+
+    builder = _builder()
+    _point_builder_at(builder, args, egs._scores_dir(args.out))
+
+    if not args.apply:
+        try:
+            with tempfile.TemporaryDirectory(prefix="mqobsidian-export-check-") as scratch:
+                builder.build_bundle(Path(scratch))
+                problems = builder.validate_bundle(Path(scratch))
+        except Exception as exc:  # a source that cannot be read is a problem, not a crash
+            problems = [f"{type(exc).__name__}: {exc}"]
+        result: dict[str, Any] = {"ok": not problems, "mode": "check", "problems": problems}
+    else:
+        attempted_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            problems = builder.rebuild()
+        except Exception as exc:  # interrupted refresh: the builder kept the prior bundle
+            problems = [f"{type(exc).__name__}: {exc}"]
+        record = {
+            "schema": "export-refresh-status.v1",
+            "source": builder.SOURCE_ID,
+            "attempted_at": attempted_at,
+            "ok": not problems,
+            "problems": problems,
+            "bundle_generated_at": _published_generated_at(args.exports),
+        }
+        _write_atomic(args.status_file, record)
+        result = {"ok": record["ok"], "mode": "applied", "problems": problems, "record": record}
+
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        verdict = "ok" if result["ok"] else "FAILED"
+        print(f"export {result['mode']}: {verdict}")
+        for problem in result["problems"]:
+            print(f"  - {problem}")
+        if result["mode"] == "applied" and not result["ok"]:
+            print("published bundle left unchanged")
+    return 0 if result["ok"] else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mqobsidian memory", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -524,6 +594,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_rs.add_argument("memory_id")
     _add_paths(p_rs)
     p_rs.set_defaults(func=cmd_resolve_supersede)
+
+    p_ex = sub.add_parser("export", help="refresh the canonical export bundle (check by default)")
+    ex_mode = p_ex.add_mutually_exclusive_group()
+    ex_mode.add_argument("--check", action="store_true",
+                         help="build and validate into scratch; write nothing (default)")
+    ex_mode.add_argument("--apply", action="store_true",
+                         help="rebuild exports/ from source and record the outcome")
+    p_ex.add_argument("--json", action="store_true", help="machine-readable output")
+    _add_paths(p_ex)
+    p_ex.add_argument("--exports", type=Path, default=VAULT / "exports", help=argparse.SUPPRESS)
+    p_ex.add_argument("--policy", type=Path, default=None, help=argparse.SUPPRESS)
+    p_ex.add_argument("--status-file", type=Path, default=EXPORT_STATUS, help=argparse.SUPPRESS)
+    p_ex.set_defaults(func=cmd_export)
 
     # The five locked transition verbs. Named subcommands, not a generic
     # `transition --to <state>` passthrough: an owner verb is a contract, and
