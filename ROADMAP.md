@@ -138,7 +138,7 @@ observed.
 
 ## Priority: close the operational memory loop
 
-**Status:** P1-A delivered and P1-B verified (2026-12-01; mq-agent #464 and mq-hal #74 await merge). P2-C open, waiting for real usage judgments.
+**Status:** P1-A and P1-B delivered (2026-12-01). P2-C open, waiting for real usage judgments.
 
 The contracts, writers and consumers exist; the reliable path from current
 source evidence to usable durable memory does not. Implement this before adding
@@ -149,7 +149,7 @@ and write gates and does not activate routing or change promotion policy.
    explicit refresh with a recorded outcome, consumer status in mq-agent and a
    health view in mq-hal. A bundle stays fresh only while a refresh runs at
    least every 86,400 s.
-2. **P1-B — Validated, idempotent routing-outcome transfer.** Verified
+2. **P1-B — Validated, idempotent routing-outcome transfer.** Delivered
    2026-12-01: transfer through the write gate with `run_id` conflict detection,
    drift status in mq-agent and mq-hal. The missing record is in the vault and
    the stores are in sync.

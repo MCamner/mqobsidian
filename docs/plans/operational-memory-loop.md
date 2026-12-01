@@ -88,11 +88,10 @@ vault history without bypassing the existing writer or changing record meaning.
 - [x] Expose transfer drift and the last successful transfer in read-only mq-hal health output; do not label inaccessible stores as synchronized. `mq-agent route outcomes status` reports `in-sync`, `drift` or `unavailable`; `mq-hal outcomes` (mq-hal #74) shows it verbatim.
 - [x] Prove end to end that a valid missing runtime record reaches the vault, a second run adds nothing, and malformed, sensitive or conflicting records are rejected without corrupting history. Done 2026-12-01; see the evidence below.
 
-**Verified 2026-12-01.** mqobsidian #160 is merged. mq-agent #464 and mq-hal #74
-are green except mq-agent's `macOS runtime and release gate`, which got no
-runner (cancelled after 15 minutes with zero steps, on `main` too), so both
-await merge. The evidence below was produced with mqobsidian `main` and the
-branch of mq-agent #464.
+**Delivered 2026-12-01** (mqobsidian #160, mq-agent #464, mq-hal #74, all
+merged). The merges of #464 and #74 waited several hours because macOS-hosted
+runners were unavailable for the whole account. The evidence below was produced
+with mqobsidian `main` and the branch of mq-agent #464, which merged unchanged.
 
 - Before: `state: drift`, `examined 164, already_present 163, source_only 1`.
   The waiting record links to a complete execution outcome (14 of 14 steps).
