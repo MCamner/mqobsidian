@@ -138,20 +138,24 @@ observed.
 
 ## Priority: close the operational memory loop
 
-**Status:** planned (2026-11-29). Nothing is implemented yet.
+**Status:** P1-A delivered and P1-B verified (2026-12-01; mq-agent #464 and mq-hal #74 await merge). P2-C open, waiting for real usage judgments.
 
 The contracts, writers and consumers exist; the reliable path from current
 source evidence to usable durable memory does not. Implement this before adding
 retrieval channels or changing routing policy. It reuses the existing contracts
 and write gates and does not activate routing or change promotion policy.
 
-1. **P1-A — Fresh exports the real consumer can use.** The canonical exports
-   date from 2026-10-17 and mq-agent's consumer rejects them as stale.
-2. **P1-B — Validated, idempotent routing-outcome transfer.** Runtime-to-vault
-   transfer is manual; one runtime record was missing from the vault on
-   2026-11-29.
-3. **P2-C — Feedback from real context-pack use.** Retrieval evaluation reports
-   `insufficient_corpus=true`; usage judgments must come from real tasks.
+1. **P1-A — Fresh exports the real consumer can use.** Delivered 2026-12-01:
+   explicit refresh with a recorded outcome, consumer status in mq-agent and a
+   health view in mq-hal. A bundle stays fresh only while a refresh runs at
+   least every 86,400 s.
+2. **P1-B — Validated, idempotent routing-outcome transfer.** Verified
+   2026-12-01: transfer through the write gate with `run_id` conflict detection,
+   drift status in mq-agent and mq-hal. The missing record is in the vault and
+   the stores are in sync.
+3. **P2-C — Feedback from real context-pack use.** Open. Producer, surface and
+   evaluator exist; one signal is recorded and the evaluator reports
+   `insufficient_corpus=true`. It needs judgments from real tasks, not code.
 
 Baseline, owners, acceptance criteria and the completion gate:
 [docs/plans/operational-memory-loop.md](docs/plans/operational-memory-loop.md).
