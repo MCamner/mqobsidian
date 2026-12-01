@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from typing import Any
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "record-routing-outcome.py"
 SPEC = importlib.util.spec_from_file_location("record_routing_outcome", SCRIPT)
@@ -585,7 +586,7 @@ class BatchTransferTests(unittest.TestCase):
             encoding="utf-8",
         )
 
-    def transfer(self, *extra: str) -> tuple[int, dict[str, object], str]:
+    def transfer(self, *extra: str) -> tuple[int, dict[str, Any], str]:
         stdout, stderr = io.StringIO(), io.StringIO()
         argv = ["--from-jsonl", str(self.source), "--schema", str(CANONICAL_SCHEMA),
                 "--output", str(self.output), "--status-file", str(self.status), "--json", *extra]
@@ -593,7 +594,7 @@ class BatchTransferTests(unittest.TestCase):
             result = writer.main(argv)
         return result, json.loads(stdout.getvalue() or "{}"), stderr.getvalue()
 
-    def history(self) -> list[dict[str, object]]:
+    def history(self) -> list[dict[str, Any]]:
         if not self.output.exists():
             return []
         return [json.loads(line) for line in self.output.read_text().splitlines() if line.strip()]
