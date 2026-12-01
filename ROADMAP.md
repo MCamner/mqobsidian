@@ -1,16 +1,16 @@
 # Roadmap
 
 **Current version:** 0.5.0
-**Current direction:** v0.4.0 released — the execution and routing contracts
-this repo owns are now complete, canonical and gated, and the register that
-declares them is held to `schemas/` in both directions.
+**Current direction:** close the operational memory loop: fresh canonical
+exports, validated routing-outcome transfer and feedback from real context use.
+The execution and routing contracts this repo owns remain canonical and gated;
+their register is held to `schemas/` in both directions.
 
 This release describes a contract foundation, **not** a finished Execution
-Intelligence track. Fallback recording has since closed (#134), but
-active-versus-shadow divergence reporting and the whole human-gated policy
-layer in v2.7 stay genuinely open below; nothing was ticked to make a release
-look complete. The layers that need
-this foundation come next, and they come on their own evidence.
+Intelligence track. Fallback recording (#134) and active-versus-shadow
+divergence reporting are delivered. v2.7 is reconciled with mq-agent: the
+human-gated control plane exists for feedback policy, and the routing comparison
+is blocked on current-era evidence, not code. The operational work below does not activate routing or change promotion policy.
 
 The `v0.3.0` plan is kept below as history, as are the SSOT & Promotion
 Governance and CodeGraph MQ Integration blocks.
@@ -136,6 +136,26 @@ drifting from the schema file. All four passed silently before.
 DEC-005 set for the newer one, and that standard is now enforced rather than
 observed.
 
+## Priority: close the operational memory loop
+
+**Status:** planned (2026-11-29). Nothing is implemented yet.
+
+The contracts, writers and consumers exist; the reliable path from current
+source evidence to usable durable memory does not. Implement this before adding
+retrieval channels or changing routing policy. It reuses the existing contracts
+and write gates and does not activate routing or change promotion policy.
+
+1. **P1-A — Fresh exports the real consumer can use.** The canonical exports
+   date from 2026-10-17 and mq-agent's consumer rejects them as stale.
+2. **P1-B — Validated, idempotent routing-outcome transfer.** Runtime-to-vault
+   transfer is manual; one runtime record was missing from the vault on
+   2026-11-29.
+3. **P2-C — Feedback from real context-pack use.** Retrieval evaluation reports
+   `insufficient_corpus=true`; usage judgments must come from real tasks.
+
+Baseline, owners, acceptance criteria and the completion gate:
+[docs/plans/operational-memory-loop.md](docs/plans/operational-memory-loop.md).
+
 ## Next: Execution Intelligence
 
 Phase 12 is closed. This track collects runtime evidence before any adaptive
@@ -170,14 +190,32 @@ and does not route answers through NotebookLM.
 
 ### v2.7 — Evidence-based routing
 
-- [ ] define promotion criteria from accumulated outcomes
-- [ ] evaluate a candidate policy in shadow mode
-- [ ] require human approval before activation
-- [ ] provide rollback or supersede mechanism
+Reconciled against mq-agent v1.41.0 on 2026-12-01. mq-agent delivered the
+human-gated control plane for feedback policy, not for routing. Learned routing
+was reconsidered on 2026-10-13 and deliberately left disabled; see mq-agent
+`docs/learned-routing-activation-reconsideration.md`.
 
-The provisional observation threshold is 30 runs across 2 alternative routes
-over 14 days per relevant task class. It is a hypothesis to evaluate, not an
-activation rule. Until then, reporting is descriptive and routing remains
+- [x] define promotion criteria from accumulated outcomes — feedback policy:
+  outcome-derived, task-class-scoped criteria bound to a readiness fingerprint.
+  Routing: `route readiness` gates calibrated to 20/2/14d/10 per route; passing
+  them permits operator review only (`grants_eligibility: false`)
+- [ ] evaluate a candidate policy in shadow mode — `route shadow` and
+  `route divergence` exist, but the current-era comparison reports
+  `INSUFFICIENT_EVIDENCE` (2026-12-01). Open on evidence, not on code
+- [x] require human approval before activation — approval v2 bound to
+  repo/commit and readiness fingerprint, plus a separate promotion approval;
+  routing has no activation command, and the readiness report requires
+  operator approval
+- [x] provide rollback or supersede mechanism — content-fingerprinted policy
+  snapshots with rollback by exact activation event (mq-agent v1.33.0),
+  proven end to end on `repo-review`. Applies to feedback policy; routing has
+  nothing to roll back while activation stays disabled
+
+Readiness counts all applied history and divergence only the current era, so
+they can disagree: on 2026-12-01 `docs-review` read
+`AWAITING_OPERATOR_APPROVAL` in readiness and `INSUFFICIENT_EVIDENCE` in
+divergence. Any learned-routing activation design is a separate, explicitly
+approved slice after the era comparison is sufficient. Routing remains
 unchanged.
 
 ## Next track: Evidence-grounded hybrid memory
