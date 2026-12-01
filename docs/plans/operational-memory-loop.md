@@ -81,12 +81,30 @@ from the non-goals (no daemon or timer); `mq-hal exports` shows when it happens.
 **Goal:** close the gap between mq-agent's runtime outcome store and the durable
 vault history without bypassing the existing writer or changing record meaning.
 
-- [ ] Define an explicit mq-agent transfer command or workflow through the existing vault write gate; keep source and destination discovery configurable and local.
-- [ ] Transfer missing records through `record-routing-outcome.py` validation, preserving original records, identities, verification and acceptance distinctions.
-- [ ] Report examined, added, already-present and rejected records, together with remaining source/destination differences; never silently skip invalid evidence.
-- [ ] Preserve append-only history and idempotent retries. An interrupted run must be safely resumable; conflicting identities or corrupt existing JSONL must fail visibly.
-- [ ] Expose transfer drift and the last successful transfer in read-only mq-hal health output; do not label inaccessible stores as synchronized.
-- [ ] Prove end to end that a valid missing runtime record reaches the vault, a second run adds nothing, and malformed, sensitive or conflicting records are rejected without corrupting history.
+- [x] Define an explicit mq-agent transfer command or workflow through the existing vault write gate; keep source and destination discovery configurable and local. `mq-agent route outcomes transfer --confirm` (mq-agent #464) passes the runtime store to `record-routing-outcome.py --from-jsonl` (#160).
+- [x] Transfer missing records through `record-routing-outcome.py` validation, preserving original records, identities, verification and acceptance distinctions. Every line goes through the single-record gate and is stored in its canonical form.
+- [x] Report examined, added, already-present and rejected records, together with remaining source/destination differences; never silently skip invalid evidence. Rejections carry line and reason; conflicts carry the `run_id`.
+- [x] Preserve append-only history and idempotent retries. An interrupted run must be safely resumable; conflicting identities or corrupt existing JSONL must fail visibly. A torn last line aborts with its line number (exit 2); it is not repaired automatically.
+- [x] Expose transfer drift and the last successful transfer in read-only mq-hal health output; do not label inaccessible stores as synchronized. `mq-agent route outcomes status` reports `in-sync`, `drift` or `unavailable`; `mq-hal outcomes` (mq-hal #74) shows it verbatim.
+- [x] Prove end to end that a valid missing runtime record reaches the vault, a second run adds nothing, and malformed, sensitive or conflicting records are rejected without corrupting history. Done 2026-12-01; see the evidence below.
+
+**Verified 2026-12-01.** mqobsidian #160 is merged. mq-agent #464 and mq-hal #74
+are green except mq-agent's `macOS runtime and release gate`, which got no
+runner (cancelled after 15 minutes with zero steps, on `main` too), so both
+await merge. The evidence below was produced with mqobsidian `main` and the
+branch of mq-agent #464.
+
+- Before: `state: drift`, `examined 164, already_present 163, source_only 1`.
+  The waiting record links to a complete execution outcome (14 of 14 steps).
+- `route outcomes transfer --confirm` added 1 record
+  (`route-9fc2ff026492d441`). The first 163 lines of history stayed
+  byte-identical. A rerun added 0. Afterwards: `state: in-sync`, and
+  `mq-hal outcomes` showed the last transfer as `ok`.
+- Scratch copies only: a source holding one valid, one malformed, one
+  sensitive and one conflicting record added the valid one, rejected two with
+  line and reason, reported the conflict by `run_id`, and exited 1 with the
+  existing history unchanged. A history with a torn last line aborted with
+  exit 2 and was left byte-identical.
 
 ## P2-C — Feedback from real context-pack use
 
@@ -99,6 +117,16 @@ before proposing changes to retrieval or memory selection.
 - [ ] Collect representative operator-reviewed usage judgments until the configured evaluation minimum is met. Do not manufacture tasks or labels to raise counters.
 - [ ] Keep Feedback Engine experiments and usage judgments distinct; any relationship between them must be explicit and preserve their separate schemas and meaning.
 - [ ] Verify a real pack-to-feedback-to-evaluation flow and negative cases for invalid signals and insufficient evidence. Recommendations remain reviewable proposals, not automatic memory or policy changes.
+
+**State 2026-12-01: open, blocked on real evidence, not on code.** The producer
+(`mq-agent context feedback`), the `feedback/` surface and the evaluator
+(`scripts/eval-retrieval.py`) already exist. The surface holds one signal and
+the evaluator reports `insufficient_corpus=true`. What is missing is a post-task
+habit of judging packs that were really used, and enough of those judgments.
+None were manufactured to move this forward. The next concrete step is to
+record a `context feedback` judgment after each real task that consumed a
+context pack, then rerun `eval-retrieval.py` once the configured minimum is
+reached.
 
 ## Delivery order and completion gate
 
