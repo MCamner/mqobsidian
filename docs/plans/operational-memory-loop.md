@@ -51,12 +51,30 @@ The checks below are future acceptance criteria; all remain unchecked.
 **Goal:** regenerate canonical exports from validated current source state and
 expose stale or failed refreshes before a workflow attempts to consume them.
 
-- [ ] Identify the existing producer and consuming workflows; define where mq-agent explicitly requests refresh and where it only reports status.
-- [ ] Reuse the canonical export builder and index discovery; validate every required surface, source evidence and applicable revision before publishing a coherent bundle.
-- [ ] Preserve the last valid bundle if generation fails; make the failure visible and keep expired data blocked. Do not refresh timestamps without rebuilding from source.
-- [ ] Add read-only mq-hal health reporting for export age, configured maximum age, validation result, refresh failure and affected consumer readiness.
-- [ ] Exercise the real mq-agent consumer against a newly generated bundle: required surfaces are accepted and freshness remains within the existing policy.
-- [ ] Add regression coverage for expired, future-dated, missing, malformed and drifted surfaces, plus interrupted refresh and preservation of the previous valid bundle.
+- [x] Identify the existing producer and consuming workflows; define where mq-agent explicitly requests refresh and where it only reports status. Refresh: `mq-agent obsidian exports refresh --confirm` and the `memory inbox-cochange` export stage; status: `mq-agent obsidian exports status`.
+- [x] Reuse the canonical export builder and index discovery; validate every required surface, source evidence and applicable revision before publishing a coherent bundle. `memory_cli export` drives the existing `rebuild()` (#158).
+- [x] Preserve the last valid bundle if generation fails; make the failure visible and keep expired data blocked. Do not refresh timestamps without rebuilding from source. Failures are recorded as `export-refresh-status.v1`; the interrupted-swap gap is closed (#158).
+- [x] Add read-only mq-hal health reporting for export age, configured maximum age, validation result, refresh failure and affected consumer readiness. `mq-hal exports` (mq-hal #73) shows mq-agent's report verbatim, with no thresholds of its own.
+- [x] Exercise the real mq-agent consumer against a newly generated bundle: required surfaces are accepted and freshness remains within the existing policy. Done 2026-12-01; see the evidence below.
+- [x] Add regression coverage for expired, future-dated, missing, malformed and drifted surfaces, plus interrupted refresh and preservation of the previous valid bundle. mqobsidian #158, mq-agent #462 and #463, mq-hal #73.
+
+**Delivered 2026-12-01** (mqobsidian #158, mq-agent #462 and #463, mq-hal #73).
+Evidence from the real vault:
+
+- Before: `consumer ready: no` (`canonical surface is stale: inbox`, bundle
+  from 2026-10-17), `obsidian inbox list` exited 1, no refresh record.
+- `mq-agent obsidian exports refresh --confirm` published a bundle generated
+  2026-12-01T14:01:58Z. After it, `consumer ready: yes`, `inbox list` returned
+  18 candidates, `mq-hal exports` showed every surface 5 s old, and the record
+  validated as `export-refresh-status.v1` with `ok: true`.
+- A forced failure on a scratch copy (a policy with
+  `max_manifest_age_seconds: -1`) exited 1, left the bundle byte-identical, and
+  both mq-agent and mq-hal showed the failed attempt with its problem and the
+  still-current bundle's `generated_at`.
+
+Freshness is not automatic. The bundle goes stale 86,400 s after a refresh
+unless `refresh --confirm` or `memory inbox-cochange` runs again. That follows
+from the non-goals (no daemon or timer); `mq-hal exports` shows when it happens.
 
 ## P1-B — Validated, idempotent routing-outcome transfer
 

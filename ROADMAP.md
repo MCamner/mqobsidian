@@ -138,15 +138,17 @@ observed.
 
 ## Priority: close the operational memory loop
 
-**Status:** planned (2026-11-29). Nothing is implemented yet.
+**Status:** P1-A delivered (2026-12-01); P1-B and P2-C planned.
 
 The contracts, writers and consumers exist; the reliable path from current
 source evidence to usable durable memory does not. Implement this before adding
 retrieval channels or changing routing policy. It reuses the existing contracts
 and write gates and does not activate routing or change promotion policy.
 
-1. **P1-A — Fresh exports the real consumer can use.** The canonical exports
-   date from 2026-10-17 and mq-agent's consumer rejects them as stale.
+1. **P1-A — Fresh exports the real consumer can use.** Delivered 2026-12-01:
+   explicit refresh with a recorded outcome, consumer status in mq-agent and a
+   health view in mq-hal. A bundle stays fresh only while a refresh runs at
+   least every 86,400 s.
 2. **P1-B — Validated, idempotent routing-outcome transfer.** Runtime-to-vault
    transfer is manual; one runtime record was missing from the vault on
    2026-11-29.
