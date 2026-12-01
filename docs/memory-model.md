@@ -46,6 +46,7 @@ For `mq.semantic-refresh.v1`, physical retention and retrieval authority are del
 | `memory-evidence-manifest.v1` | Sanitized evidence records keyed by exact evidence ref. |
 | `promotion-policy.v1` | Versioned promotion weights and thresholds. |
 | `export-refresh-status.v1` | Recorded outcome of the last explicit export refresh (local state, not a surface). |
+| `routing-transfer-status.v1` | Recorded outcome of the last applied routing-outcome transfer (local state, not a surface). |
 | `views-manifest.v1` | Vault views consumers resolve to open a file or folder. |
 | `repo-memory-index.v1` | Per-repo memory index keyed by repo. |
 

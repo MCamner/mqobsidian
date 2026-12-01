@@ -142,6 +142,178 @@ def append_verified(
     return True
 
 
+TRANSFER_SOURCE_ID = "mqobsidian-routing-transfer"
+
+
+class TransferAborted(ValueError):
+    """The transfer could not run at all; nothing was written."""
+
+
+def _identity(record: dict[str, Any]) -> tuple[str, str]:
+    """`run_id` when present; a record without one is identified by its content."""
+    run_id = record.get("run_id")
+    if isinstance(run_id, str) and run_id:
+        return ("run_id", run_id)
+    return ("content", canonical(record))
+
+
+def _read_history(handle: Any, validator: Draft202012Validator) -> dict[tuple[str, str], str]:
+    history: dict[tuple[str, str], str] = {}
+    handle.seek(0)
+    for number, line in enumerate(handle, 1):
+        if not line.strip():
+            continue
+        try:
+            existing = validate_outcome(json.loads(line), validator)
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise TransferAborted(f"existing history line {number} is invalid: {exc}") from exc
+        history[_identity(existing)] = canonical(existing)
+    return history
+
+
+def transfer(source: Path, output: Path, validator: Draft202012Validator, *, apply: bool) -> dict[str, Any]:
+    """Compare a runtime outcome store with durable history; with `apply`, append what is missing.
+
+    Every source line goes through the same gate as a single record. A record is
+    added only when its identity is new. The same identity with different content
+    is a conflict and is never appended. All new records land in one locked,
+    fsynced write, so an interrupted run leaves whole records and resumes cleanly.
+    """
+    if source.resolve() == output.resolve():
+        raise TransferAborted("source and destination are the same file")
+    if not source.is_file():
+        raise TransferAborted(f"source store not found: {source.name}")
+    try:
+        source_lines = source.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise TransferAborted(f"source store unreadable: {exc}") from exc
+
+    if apply:
+        output.parent.mkdir(parents=True, exist_ok=True)
+    mode = "a+" if apply else "r"
+    if not apply and not output.exists():
+        handle = None
+    else:
+        handle = output.open(mode, encoding="utf-8")
+    try:
+        if handle is not None:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX if apply else fcntl.LOCK_SH)
+            history = _read_history(handle, validator)
+        else:
+            history = {}
+
+        pending: dict[tuple[str, str], str] = {}
+        seen: set[tuple[str, str]] = set()
+        rejected: list[dict[str, Any]] = []
+        conflicts: list[dict[str, Any]] = []
+        examined = already = 0
+        for number, line in enumerate(source_lines, 1):
+            if not line.strip():
+                continue
+            examined += 1
+            try:
+                record = validate_outcome(json.loads(line), validator)
+            except json.JSONDecodeError as exc:
+                rejected.append({"line": number, "run_id": None, "reason": f"not JSON: {exc.msg}"})
+                continue
+            except ValueError as exc:
+                run_id = None
+                try:
+                    run_id = json.loads(line).get("run_id")
+                except (json.JSONDecodeError, AttributeError):
+                    pass
+                rejected.append({"line": number, "run_id": run_id if isinstance(run_id, str) else None,
+                                 "reason": str(exc)})
+                continue
+            key, text = _identity(record), canonical(record)
+            seen.add(key)
+            known = history.get(key, pending.get(key))
+            if known is None:
+                pending[key] = text
+            elif known == text:
+                already += 1
+            else:
+                conflicts.append({"line": number, "run_id": key[1] if key[0] == "run_id" else None})
+
+        if apply and pending and handle is not None:
+            handle.seek(0, os.SEEK_END)
+            handle.write("".join(text + "\n" for text in pending.values()))
+            handle.flush()
+            os.fsync(handle.fileno())
+    finally:
+        if handle is not None:
+            handle.close()
+
+    added = len(pending) if apply else 0
+    counts = {
+        "examined": examined,
+        "added": added,
+        "already_present": already,
+        "rejected": len(rejected),
+        "conflicts": len(conflicts),
+        "source_only": 0 if apply else len(pending),
+        "destination_only": sum(1 for key in history if key not in seen),
+    }
+    return {
+        "mode": "applied" if apply else "check",
+        "ok": not rejected and not conflicts,
+        "counts": counts,
+        "rejected": rejected,
+        "conflicts": conflicts,
+        "error": None,
+    }
+
+
+def _write_transfer_status(path: Path, report: dict[str, Any]) -> None:
+    from datetime import datetime, timezone
+
+    record = {
+        "schema": "routing-transfer-status.v1",
+        "source": TRANSFER_SOURCE_ID,
+        "attempted_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "ok": report["ok"],
+        "counts": report["counts"],
+        "error": report["error"],
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def run_transfer(args: argparse.Namespace) -> int:
+    report: dict[str, Any]
+    try:
+        validator = load_validator(args.schema.expanduser())
+        report = transfer(args.from_jsonl.expanduser(), args.output.expanduser(), validator,
+                          apply=args.apply)
+    except (TransferAborted, ValueError, OSError) as exc:
+        report = {"mode": "applied" if args.apply else "check", "ok": False, "counts": None,
+                  "rejected": [], "conflicts": [], "error": str(exc)}
+    status_file = (args.status_file or args.output.expanduser().parent / "transfer-status.json")
+    same_file = report["error"] == "source and destination are the same file"
+    if args.apply and not same_file:
+        _write_transfer_status(status_file.expanduser(), report)
+
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        if report["error"]:
+            print(f"transfer {report['mode']}: ABORTED — {report['error']}")
+        else:
+            counts = report["counts"]
+            print(f"transfer {report['mode']}: {'ok' if report['ok'] else 'FAILED'}")
+            for key, value in counts.items():
+                print(f"  {key:<17} {value}")
+            for item in report["rejected"]:
+                print(f"  rejected line {item['line']}: {item['reason']}")
+            for item in report["conflicts"]:
+                print(f"  conflict line {item['line']}: run_id {item['run_id']}")
+    if report["error"]:
+        return 2
+    return 0 if report["ok"] else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
@@ -158,11 +330,25 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--schema", type=Path, default=default_schema_path())
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--from-jsonl", type=Path, default=None, metavar="SRC",
+        help="transfer every record in a JSONL outcome store (check unless --apply)",
+    )
+    parser.add_argument("--apply", action="store_true",
+                        help="with --from-jsonl: append missing records and record the attempt")
+    parser.add_argument("--json", action="store_true", help="with --from-jsonl: JSON report")
+    parser.add_argument("--status-file", type=Path, default=None, help=argparse.SUPPRESS)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.from_jsonl is not None:
+        if args.input is not None or args.dry_run:
+            print("--from-jsonl takes no input file and no --dry-run (check is the default)",
+                  file=sys.stderr)
+            return 2
+        return run_transfer(args)
     try:
         validator = load_validator(args.schema.expanduser())
         record = validate_outcome(load_json(args.input), validator)

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- `record-routing-outcome.py --from-jsonl SRC` transfers a whole runtime
+  outcome store through the write gate: a check by default, `--apply` to append.
+  Identity is `run_id`; a record with a known `run_id` and different content is
+  a conflict and is never appended. Before, the single-record gate appended
+  such a record as a second entry. Invalid and sensitive records are reported
+  with their line and reason, never skipped silently. Every applied attempt is
+  recorded as the new `routing-transfer-status.v1`.
+
 - `memory_cli export` refreshes the canonical export bundle explicitly: a check
   by default, `--apply` to rebuild from source. Every applied attempt, success
   or failure, is recorded as the new `export-refresh-status.v1` in

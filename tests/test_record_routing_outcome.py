@@ -558,3 +558,176 @@ class GenerationTimeoutContractTests(unittest.TestCase):
         ):
             with self.subTest(reason=reason):
                 self.assertIn(reason, self._reasons())
+
+
+class BatchTransferTests(unittest.TestCase):
+    """`--from-jsonl`: move a runtime store into durable history through the gate.
+
+    Identity is `run_id` when the record carries one. Check is the default and
+    writes nothing; `--apply` appends every new valid record in one write and
+    records the attempt. Nothing that is not added is skipped silently.
+    """
+
+    def setUp(self) -> None:
+        self.temporary_directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary_directory.name)
+        self.source = self.root / "runtime.jsonl"
+        self.output = self.root / "routing" / "outcomes.jsonl"
+        self.status = self.root / "routing" / "transfer-status.json"
+
+    def tearDown(self) -> None:
+        self.temporary_directory.cleanup()
+
+    def write_jsonl(self, path: Path, rows: list[object]) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            "".join((row if isinstance(row, str) else json.dumps(row)) + "\n" for row in rows),
+            encoding="utf-8",
+        )
+
+    def transfer(self, *extra: str) -> tuple[int, dict[str, object], str]:
+        stdout, stderr = io.StringIO(), io.StringIO()
+        argv = ["--from-jsonl", str(self.source), "--schema", str(CANONICAL_SCHEMA),
+                "--output", str(self.output), "--status-file", str(self.status), "--json", *extra]
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            result = writer.main(argv)
+        return result, json.loads(stdout.getvalue() or "{}"), stderr.getvalue()
+
+    def history(self) -> list[dict[str, object]]:
+        if not self.output.exists():
+            return []
+        return [json.loads(line) for line in self.output.read_text().splitlines() if line.strip()]
+
+    def test_check_reports_and_writes_nothing(self) -> None:
+        self.write_jsonl(self.output, [_outcome(run_id="run-1")])
+        self.write_jsonl(self.source, [_outcome(run_id="run-1"), _outcome(run_id="run-2")])
+        before = self.output.read_bytes()
+        result, report, _ = self.transfer()
+        self.assertEqual(result, 0)
+        self.assertEqual(report["mode"], "check")
+        self.assertEqual(report["counts"], {
+            "examined": 2, "added": 0, "already_present": 1, "rejected": 0, "conflicts": 0,
+            "source_only": 1, "destination_only": 0,
+        })
+        self.assertEqual(self.output.read_bytes(), before)
+        self.assertFalse(self.status.exists())
+
+    def test_apply_adds_missing_records_and_a_rerun_adds_nothing(self) -> None:
+        self.write_jsonl(self.output, [_outcome(run_id="run-1")])
+        self.write_jsonl(self.source, [_outcome(run_id="run-1"), _outcome(run_id="run-2")])
+        result, report, _ = self.transfer("--apply")
+        self.assertEqual(result, 0)
+        self.assertEqual(report["counts"]["added"], 1)
+        self.assertEqual(report["counts"]["source_only"], 0)
+        self.assertEqual([row["run_id"] for row in self.history()], ["run-1", "run-2"])
+
+        again, rerun, _ = self.transfer("--apply")
+        self.assertEqual(again, 0)
+        self.assertEqual(rerun["counts"]["added"], 0)
+        self.assertEqual(rerun["counts"]["already_present"], 2)
+        self.assertEqual(len(self.history()), 2)
+
+    def test_records_are_stored_exactly_as_the_single_record_gate_stores_them(self) -> None:
+        record = _outcome(run_id="run-1")
+        self.write_jsonl(self.source, [record])
+        self.transfer("--apply")
+        self.assertEqual(self.output.read_text(), writer.canonical(record) + "\n")
+
+    def test_invalid_and_sensitive_records_are_rejected_visibly_while_valid_ones_land(self) -> None:
+        self.write_jsonl(self.source, [
+            _outcome(run_id="run-1"),
+            "{not json",
+            _outcome(run_id="run-3", raw_output="model text"),
+            _outcome(run_id="run-4", decision_id="see /Users/someone/secret"),
+        ])
+        result, report, _ = self.transfer("--apply")
+        self.assertEqual(result, 1)
+        self.assertEqual(report["counts"]["added"], 1)
+        self.assertEqual(report["counts"]["rejected"], 3)
+        self.assertEqual([item["line"] for item in report["rejected"]], [2, 3, 4])
+        self.assertTrue(all(item["reason"] for item in report["rejected"]))
+        self.assertEqual([row["run_id"] for row in self.history()], ["run-1"])
+
+    def test_a_conflicting_run_id_is_reported_and_never_appended(self) -> None:
+        self.write_jsonl(self.output, [_outcome(run_id="run-1")])
+        before = self.output.read_bytes()
+        self.write_jsonl(self.source, [_outcome(run_id="run-1", accepted_by_agent=True)])
+        result, report, _ = self.transfer("--apply")
+        self.assertEqual(result, 1)
+        self.assertEqual(report["counts"]["conflicts"], 1)
+        self.assertEqual(report["conflicts"], [{"line": 1, "run_id": "run-1"}])
+        self.assertEqual(self.output.read_bytes(), before)
+
+    def test_a_source_that_repeats_a_run_id_with_other_content_is_a_conflict(self) -> None:
+        self.write_jsonl(self.source, [_outcome(run_id="run-1"),
+                                       _outcome(run_id="run-1", accepted_by_agent=True)])
+        result, report, _ = self.transfer("--apply")
+        self.assertEqual(result, 1)
+        self.assertEqual(report["counts"]["added"], 1)
+        self.assertEqual(report["counts"]["conflicts"], 1)
+        self.assertEqual(len(self.history()), 1)
+
+    def test_records_without_run_id_deduplicate_by_content(self) -> None:
+        self.write_jsonl(self.output, [_outcome()])
+        self.write_jsonl(self.source, [_outcome(), _outcome(decision_id="route-example-2")])
+        result, report, _ = self.transfer("--apply")
+        self.assertEqual(result, 0)
+        self.assertEqual(report["counts"]["already_present"], 1)
+        self.assertEqual(report["counts"]["added"], 1)
+
+    def test_destination_only_records_are_counted(self) -> None:
+        self.write_jsonl(self.output, [_outcome(run_id="run-1"), _outcome(run_id="vault-only")])
+        self.write_jsonl(self.source, [_outcome(run_id="run-1")])
+        _, report, _ = self.transfer()
+        self.assertEqual(report["counts"]["destination_only"], 1)
+
+    def test_corrupt_destination_aborts_with_nothing_written(self) -> None:
+        self.write_jsonl(self.output, [_outcome(run_id="run-1"), "{torn"])
+        before = self.output.read_bytes()
+        self.write_jsonl(self.source, [_outcome(run_id="run-2")])
+        result, report, err = self.transfer("--apply")
+        self.assertEqual(result, 2)
+        self.assertIn("line 2", report["error"])
+        self.assertEqual(self.output.read_bytes(), before)
+        record = json.loads(self.status.read_text())
+        self.assertFalse(record["ok"])
+
+    def test_source_and_destination_must_differ(self) -> None:
+        self.write_jsonl(self.output, [_outcome(run_id="run-1")])
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            result = writer.main(["--from-jsonl", str(self.output), "--schema", str(CANONICAL_SCHEMA),
+                                  "--output", str(self.output), "--json", "--apply"])
+        self.assertEqual(result, 2)
+        self.assertIn("same file", stdout.getvalue())
+
+    def test_missing_source_fails_rather_than_reporting_synchronized(self) -> None:
+        result, report, _ = self.transfer()
+        self.assertEqual(result, 2)
+        self.assertIn("source", report["error"])
+
+    def test_an_interrupted_append_resumes_without_duplicates(self) -> None:
+        # A crash after some records landed: the rerun adds only what is missing.
+        self.write_jsonl(self.output, [_outcome(run_id="run-1")])
+        self.write_jsonl(self.source, [_outcome(run_id=f"run-{n}") for n in (1, 2, 3)])
+        result, report, _ = self.transfer("--apply")
+        self.assertEqual(result, 0)
+        self.assertEqual(report["counts"]["added"], 2)
+        self.assertEqual([row["run_id"] for row in self.history()], ["run-1", "run-2", "run-3"])
+
+    def test_apply_records_the_attempt_in_the_status_contract(self) -> None:
+        from jsonschema import Draft202012Validator, FormatChecker
+
+        self.write_jsonl(self.source, [_outcome(run_id="run-1"), "{bad"])
+        self.transfer("--apply")
+        record = json.loads(self.status.read_text())
+        schema = json.loads(
+            (CANONICAL_SCHEMA.parent / "routing-transfer-status.v1.json").read_text()
+        )
+        validator = Draft202012Validator(schema, format_checker=FormatChecker())
+        self.assertEqual([e.message for e in validator.iter_errors(record)], [])
+        self.assertFalse(record["ok"])
+        self.assertEqual(record["counts"]["added"], 1)
+        self.assertEqual(record["counts"]["rejected"], 1)
+        # Machine-specific paths never enter the record.
+        self.assertNotIn(str(self.root), json.dumps(record))
