@@ -1,6 +1,6 @@
 ---
 name: mq-diagnosing-bugs
-description: "Diagnostisera reproducerbara MQ-fel och prestandaregressioner med en verifierbar återkopplingsloop."
+description: "Använd vid reproducerbara fel, röda tester eller prestandaregressioner i MQ-repon (mq-mcp, mq-agent, mq-hal, macos-scripts, mqobsidian). Diagnostiserar med körbar reproduktion, falsifierbara hypoteser och regressionstest före fix."
 ---
 
 # MQ Felsökning
