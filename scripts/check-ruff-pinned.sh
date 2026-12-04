@@ -27,13 +27,19 @@ if [[ -z "$PIN" ]]; then
   exit 1
 fi
 
-if ! command -v ruff >/dev/null 2>&1; then
+# The repo's venv is where the pin is installed locally. Tools that run this
+# gate without activating it (mq-agent release-check) would otherwise find no
+# ruff, or another version on PATH. CI has no .venv and uses PATH.
+RUFF=ruff
+[[ -x .venv/bin/ruff ]] && RUFF=.venv/bin/ruff
+
+if ! command -v "$RUFF" >/dev/null 2>&1; then
   echo "FAIL: ruff is not installed. Install the pin with one of:" >&2
   install_hint
   exit 1
 fi
 
-HAVE="$(ruff --version | awk '{print $2}')"
+HAVE="$("$RUFF" --version | awk '{print $2}')"
 if [[ "$HAVE" != "$PIN" ]]; then
   echo "FAIL: ruff $HAVE is installed, but this repo pins $PIN." >&2
   echo "      A different rule set is a different gate. Run one of:" >&2
@@ -42,4 +48,4 @@ if [[ "$HAVE" != "$PIN" ]]; then
 fi
 
 echo "ruff $HAVE (pinned)"
-ruff check .
+"$RUFF" check .
