@@ -1,0 +1,4 @@
+interface:
+  display_name: "MQ Pylance exclude"
+  short_description: "Begränsa Pylance till projektets egen kod"
+  default_prompt: "Använd $mq-pylance-exclude när Pylance varnar för för många källfiler."
