@@ -1,6 +1,6 @@
 ---
 name: mq-tdd
-description: "Implementera MQ-features och bugfixar testdrivet vid publika CLI-, MCP- och Python-kontrakt när meningsfulla regressionstester är rimliga."
+description: "Implementera MQ-features och bugfixar testdrivet vid publika CLI-, MCP- och Python-kontrakt när meningsfulla regressionstester är rimliga. I MQ-repon gäller den här skillen före generiska TDD-skills."
 ---
 
 # MQ TDD

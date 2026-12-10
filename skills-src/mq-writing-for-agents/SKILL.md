@@ -1,6 +1,6 @@
 ---
 name: mq-writing-for-agents
-description: "Skapa eller förbättra MQ-skills och agentinstruktioner med precisa triggers, källhänvisningar och verifierbara slutkriterier."
+description: "Skapa eller förbättra MQ-skills och agentinstruktioner med precisa triggers, källhänvisningar och verifierbara slutkriterier. Använd när en skill, AGENTS.md eller agentinstruktion i ett MQ-repo skapas eller ändras. För evals eller generella skills utanför MQ: skill-creator."
 ---
 
 # MQ Agentinstruktioner
