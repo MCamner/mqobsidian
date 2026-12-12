@@ -27,6 +27,8 @@ Per DEC-002, two layers are kept distinct:
 | `mq.execution-outcome.v1` | One observed MQ execution result, including route/model/context provenance, latency, fallback and retries. Observation only; never changes routing. |
 | `mq.model-route-outcome.v1` | The verified outcome of one routing decision: whether the selected route was attempted, returned output, validated, and was accepted or escalated. Producer: `mq-agent`; the schema is canonical here. Correlates to an execution via `execution_run_id`. |
 | `mq.semantic-refresh.v1` | One observed semantic-memory refresh for a logical repo artifact. Producer: `mq-agent`; the schema is canonical here. Refresh is latest-only, freshness is tied to source revision, and legacy stores may exist only as non-authoritative retrieval state. |
+| `mq.eval-suite.v1` | A versioned set of synthetic benchmark cases, each bound to an exact repository commit, an input hash, an answer key hash and a verifier. Answer keys are written by a human or a script, never by the agent under test. Planned producer: mq-eval (incubating in `mq-agent`). |
+| `mq.eval-result.v1` | One benchmark run of one suite case: suite hash, target, configuration, verifier, runtime fingerprint, run status, verification and comparability as separate facts, and measurements that are absent with a reason rather than zero. Never a production outcome and never written as `mq.execution-outcome.v1`. |
 | `decision-record.v1` | Architectural decisions and durable boundaries. |
 | `learn-record.v1` | Verified patterns, lessons, and reusable fixes. |
 | `repo-review.v1` | Sanitized repository review outputs worth keeping as reusable context. |

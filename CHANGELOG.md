@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- New contracts `mq.eval-suite.v1` and `mq.eval-result.v1` for mq-eval, an
+  independent test bench for agent results (stage 0 of mq-agent's mq-eval
+  roadmap). A suite binds each case to an exact commit, an input hash, an
+  answer key hash and a verifier; an agent-written answer key is rejected. A
+  result keeps run status, verification and comparability apart: a timeout,
+  an error or an unusable answer key is never `PASS`, an unverified result is
+  never comparable, and a measurement not taken is null with a reason, never
+  zero. Benchmark results are not production outcomes. Schemas and examples
+  only; no producer or consumer yet.
+
 - `record-routing-outcome.py --from-jsonl SRC` transfers a whole runtime
   outcome store through the write gate: a check by default, `--apply` to append.
   Identity is `run_id`; a record with a known `run_id` and different content is

@@ -1,0 +1,44 @@
+{
+  "schema": "mq.eval-result.v1",
+  "result_id": "core-1.0.0-review-planted-missing-check-r1",
+  "suite": {
+    "suite_id": "core",
+    "suite_version": "1.0.0",
+    "suite_sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+  },
+  "case_id": "review-planted-missing-check",
+  "target": {
+    "repo": "MCamner/mq-agent",
+    "commit": "b278bc52ea8961d21fba8517cf7475eec9fa3241",
+    "input_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "answer_key_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+  "configuration": {
+    "config_id": "baseline",
+    "config_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+  },
+  "verifier": {"id": "review-findings", "version": "1.0.0"},
+  "runtime_fingerprint": {
+    "component": "mq-agent",
+    "version": "1.42.1",
+    "commit": "b278bc52ea8961d21fba8517cf7475eec9fa3241",
+    "identity_quality": "verified"
+  },
+  "run": {
+    "run_id": "run-1",
+    "status": "completed",
+    "started_at": "2026-12-12T09:10:00Z",
+    "finished_at": "2026-12-12T09:12:30Z"
+  },
+  "verification": {"status": "PASS", "reason": null},
+  "comparability": {"valid": true, "blocked_reasons": []},
+  "measurements": [
+    {"name": "planted_faults_found", "status": "measured", "value": 1, "unit": "count", "reason": null},
+    {"name": "tokens", "status": "unavailable", "value": null, "unit": "count", "reason": "not_reported_by_runtime"}
+  ],
+  "artifacts": [
+    {"kind": "agent-output", "sha256": "7777777777777777777777777777777777777777777777777777777777777777"}
+  ],
+  "limitations": ["One synthetic case; says nothing about production outcomes."],
+  "recorded_at": "2026-12-12T09:12:31Z"
+}

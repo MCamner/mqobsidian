@@ -1,0 +1,571 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "mq.eval-result.v1",
+  "description": "One benchmark run of one suite case, with the provenance needed to reproduce it. Run status, verification and comparability are separate facts: a run that timed out or errored, or an answer key that could not be used, never yields PASS. A measurement that was not taken is absent with a reason, never zero. Benchmark results are synthetic and are never written as mq.execution-outcome.v1 or counted as production outcomes. Consumers check what a schema cannot: that suite_sha256, target and answer_key_sha256 match the case, and that finished_at is not before started_at.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "result_id",
+    "suite",
+    "case_id",
+    "target",
+    "answer_key_sha256",
+    "configuration",
+    "verifier",
+    "runtime_fingerprint",
+    "run",
+    "verification",
+    "comparability",
+    "measurements",
+    "artifacts",
+    "limitations",
+    "recorded_at"
+  ],
+  "properties": {
+    "schema": {
+      "const": "mq.eval-result.v1"
+    },
+    "result_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+    },
+    "suite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "suite_id",
+        "suite_version",
+        "suite_sha256"
+      ],
+      "properties": {
+        "suite_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+        },
+        "suite_version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+        },
+        "suite_sha256": {
+          "description": "sha256 of the suite file's raw bytes. A reformatted suite is a new suite.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "target": {
+      "description": "The exact input a case runs against. A branch name or short SHA can move or become ambiguous, so only a full lowercase commit is accepted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repo",
+        "commit",
+        "input_sha256"
+      ],
+      "properties": {
+        "repo": {
+          "description": "GitHub owner/name of the target repository.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "input_sha256": {
+          "description": "Hash of the case input material (fixture, patch or prompt) the run receives.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "answer_key_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "configuration": {
+      "description": "The model, prompt and retrieval configuration under test, identified by hash.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "config_id",
+        "config_sha256"
+      ],
+      "properties": {
+        "config_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+        },
+        "config_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "verifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+        }
+      }
+    },
+    "runtime_fingerprint": {
+      "description": "Which code produced this observation: a projection of the producing runtime's own established identity, not a second observation of it. Absent means runtime provenance was not observed — a producer that predates this field, never a claim that the runtime matched anything. Present with identity_quality unknown is a different fact: provenance was observed and the runtime could not be identified. Carries no comparison, policy, reason code or local path; whether the code was current is a question for provenance, and this field only says what it was.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component",
+        "version",
+        "commit",
+        "identity_quality"
+      ],
+      "properties": {
+        "component": {
+          "description": "The MQ component that produced the record. A commit without a subject names nothing.",
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "description": "The version the runtime reported. Null when it could not be read; never taken from a tag.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "commit": {
+          "description": "The git object name the running code was built from, lowercase. Null when the build carries none — a weaker identity, not a gap to fill in.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{7,40}$"
+        },
+        "identity_quality": {
+          "description": "How complete the identity is. Constrained below, so a record cannot claim more or less than it carries.",
+          "enum": [
+            "verified",
+            "partial",
+            "unknown"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "identity_quality": {
+                "const": "verified"
+              }
+            },
+            "required": [
+              "identity_quality"
+            ]
+          },
+          "then": {
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "commit": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "identity_quality": {
+                "const": "partial"
+              }
+            },
+            "required": [
+              "identity_quality"
+            ]
+          },
+          "then": {
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "commit": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "identity_quality": {
+                "const": "unknown"
+              }
+            },
+            "required": [
+              "identity_quality"
+            ]
+          },
+          "then": {
+            "properties": {
+              "version": {
+                "type": "null"
+              },
+              "commit": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "status",
+        "started_at",
+        "finished_at"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "timeout",
+            "error"
+          ]
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "SKIPPED",
+            "UNAVAILABLE"
+          ]
+        },
+        "reason": {
+          "description": "Null for PASS and FAIL; required for SKIPPED and UNAVAILABLE.",
+          "enum": [
+            "run_incomplete",
+            "invalid_answer_key",
+            "verifier_error",
+            "input_mismatch",
+            "skipped_by_operator",
+            null
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "PASS",
+                  "FAIL"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "const": null
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "run_incomplete",
+                  "invalid_answer_key",
+                  "verifier_error",
+                  "input_mismatch",
+                  "skipped_by_operator"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "comparability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "valid",
+        "blocked_reasons"
+      ],
+      "properties": {
+        "valid": {
+          "type": "boolean"
+        },
+        "blocked_reasons": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "valid": {
+                "const": true
+              }
+            },
+            "required": [
+              "valid"
+            ]
+          },
+          "then": {
+            "properties": {
+              "blocked_reasons": {
+                "maxItems": 0
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "blocked_reasons": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "measurements": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "status",
+          "value",
+          "unit",
+          "reason"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+          },
+          "status": {
+            "enum": [
+              "measured",
+              "unavailable"
+            ]
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-z0-9][a-z0-9_]{0,63}$"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "unavailable"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "null"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "value": {
+                  "type": "number"
+                },
+                "reason": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "sha256"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      }
+    },
+    "recorded_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "run": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "timeout",
+                  "error"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "run"
+        ]
+      },
+      "then": {
+        "properties": {
+          "verification": {
+            "properties": {
+              "status": {
+                "const": "UNAVAILABLE"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verification": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "SKIPPED",
+                  "UNAVAILABLE"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "verification"
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparability": {
+            "properties": {
+              "valid": {
+                "const": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

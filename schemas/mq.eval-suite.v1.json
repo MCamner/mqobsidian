@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "mq.eval-suite.v1",
+  "description": "A versioned set of benchmark cases. Each case is bound to an exact repository revision, an input hash, an answer key hash and a verifier, so the same suite always means the same task. Answer keys are referenced by hash, not inlined. A changed case is a new suite_version; a published version is never edited. Unique case ids and the binding of a result to its case are consumer checks, not expressible here. Benchmark suites describe synthetic tasks and are never production outcomes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "suite_id",
+    "suite_version",
+    "created_at",
+    "cases"
+  ],
+  "properties": {
+    "schema": {
+      "const": "mq.eval-suite.v1"
+    },
+    "suite_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "suite_version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "case_id",
+          "task_class",
+          "kind",
+          "target",
+          "answer_key",
+          "verifier",
+          "timeout_seconds"
+        ],
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+          },
+          "task_class": {
+            "description": "Benchmark task class, for example code-review, ci-debugging or docs-check. Not the production task_class of mq.execution-outcome.v1.",
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+          },
+          "kind": {
+            "description": "`negative_control` is a case where the correct answer is that nothing is wrong.",
+            "enum": [
+              "positive",
+              "negative_control"
+            ]
+          },
+          "target": {
+            "description": "The exact input a case runs against. A branch name or short SHA can move or become ambiguous, so only a full lowercase commit is accepted.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "repo",
+              "commit",
+              "input_sha256"
+            ],
+            "properties": {
+              "repo": {
+                "description": "GitHub owner/name of the target repository.",
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+              },
+              "commit": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "input_sha256": {
+                "description": "Hash of the case input material (fixture, patch or prompt) the run receives.",
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          },
+          "answer_key": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sha256",
+              "author"
+            ],
+            "properties": {
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "author": {
+                "description": "Who wrote the answer key. An agent never writes its own answer key, so `agent` is not a valid kind.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "human",
+                      "script"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+                  }
+                }
+              }
+            }
+          },
+          "verifier": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "version"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+              },
+              "version": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+              }
+            }
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          }
+        }
+      }
+    }
+  }
+}
