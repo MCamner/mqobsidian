@@ -47,7 +47,12 @@ not the builder or the consumer.
 
 ## Non-goals
 
-- No daemon, timer or launchd job; every refresh is explicitly invoked.
+- No daemon, timer or launchd job in mqobsidian; every refresh it performs is
+  explicitly invoked. Superseded 2026-12-23 by operator decision: macos-scripts
+  owns an opt-in LaunchAgent (`mqlaunch export-refresh`, macos-scripts#348) that
+  invokes the same `mq-agent obsidian exports refresh --confirm` every 6 hours,
+  because the bundle otherwise outlived its one-day max age for weeks. The
+  builder, validation and max age are unchanged.
 - No change to `max_manifest_age_seconds`, consumer validation or surface schemas.
 - No timestamp touch without a full rebuild from source.
 - No change to scoring, promotion or routing behavior.
