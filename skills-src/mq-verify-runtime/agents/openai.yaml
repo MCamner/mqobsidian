@@ -1,0 +1,4 @@
+interface:
+  display_name: "MQ Verify Runtime"
+  short_description: "Kör ändringen och visa vad som händer"
+  default_prompt: "Använd $mq-verify-runtime för att köra min ändring i det här MQ-repot och rapportera vad som faktiskt händer."
