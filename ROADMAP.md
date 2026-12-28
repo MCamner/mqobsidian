@@ -659,8 +659,8 @@ live-vault materializer (ADR-006 keeps materialized output local).*
 
 ## CodeGraph MQ Integration
 
-**Status:** Completed (A–D landed 2026-07-14; deferred: gated `mq-agent`
-measurement command)
+**Status:** Completed (A–D landed 2026-07-14; `mq-agent` measurement command
+added in mq-agent #519)
 **Priority:** P1
 **Type:** Source intelligence / Cross-repo contracts / Measurement
 **Goal:** Turn CodeGraph's per-repo source graph into a measured MQ workflow
@@ -819,9 +819,10 @@ Exit gate:
 - [x] create `templates/codegraph-measurement.md`
 - [x] create `examples/codegraph-measurement.example.json`
 - [x] modify `docs/context-effect.md`
-- [ ] add an `mq-agent` measurement command only after the record contract is
-  stable (deferred by design — the record contract just landed; wire the command
-  once it has settled in use)
+- [x] add an `mq-agent` measurement command only after the record contract is
+  stable — `mq-agent codegraph measure` and `codegraph validate`
+  (mq-agent #519). One repository and one symbol per run; the
+  `cross-repo-contract` task type is not produced
 
 Tasks:
 
@@ -884,8 +885,8 @@ remain required before merge when CLI behavior or a public contract changes.
 - [x] measurements connect discovery to actual test evidence (Delivery D)
 - [x] mqobsidian remains durable memory and contract owner, not a source-code engine
 
-*CodeGraph MQ Integration block complete (A–D) on 2026-07-14; the only deferred
-item is the gated `mq-agent` measurement command (Delivery D).*
+*CodeGraph MQ Integration block complete (A–D) on 2026-07-14; the deferred
+`mq-agent` measurement command (Delivery D) followed in mq-agent #519.*
 
 ## Related
 

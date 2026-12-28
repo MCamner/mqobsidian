@@ -138,8 +138,8 @@ correctness only when its source tests pass (enforced by `validate-export.py`).
 These are measurement records only — CodeGraph output does not feed the
 observation → scoring → curated-learn pipeline.
 
-The `mq-agent` measurement command is deferred until this record contract has
-settled in use (roadmap Delivery D).
+`mq-agent codegraph measure` produces these records and `mq-agent codegraph
+validate` checks them (mq-agent #519, roadmap Delivery D).
 
 ## What this measurement cannot tell you
 
