@@ -87,9 +87,10 @@ here.
 
 ## Notes that fall behind their repo
 
-`systems/*/hot.md` is authored memory, not a truth surface, but agents read it
-early. In a local vault with the repos checked out next to it, this reports which
-notes have fallen behind:
+`systems/*/hot.md` and `index.md` are authored memory, not truth surfaces, but
+agents read them early, and the agent views take their priorities and risks from
+`index.md`. In a local vault with the repos checked out next to it, this reports
+which notes have fallen behind:
 
 ```bash
 python3 scripts/check-memory-drift.py

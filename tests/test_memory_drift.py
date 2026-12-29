@@ -1,4 +1,4 @@
-"""Contract tests for the hot.md versus source-repo drift check."""
+"""Contract tests for the hot.md and index.md versus source-repo drift check."""
 from __future__ import annotations
 
 import json
@@ -31,11 +31,14 @@ class MemoryDriftTests(unittest.TestCase):
         self.vault = self.root / "vault"
         (self.vault / "systems").mkdir(parents=True)
 
-    def hot(self, name: str, body: str, updated: str | None = "2026-02-01") -> None:
+    def note(self, name: str, file: str, body: str, updated: str | None = "2026-02-01") -> None:
         folder = self.vault / "systems" / name
-        folder.mkdir()
+        folder.mkdir(exist_ok=True)
         stamp = f"updated: {updated}\n" if updated else ""
-        (folder / "hot.md").write_text(f"---\nsystem: {name}\n{stamp}---\n\n{body}\n", encoding="utf-8")
+        (folder / file).write_text(f"---\nsystem: {name}\n{stamp}---\n\n{body}\n", encoding="utf-8")
+
+    def hot(self, name: str, body: str, updated: str | None = "2026-02-01") -> None:
+        self.note(name, "hot.md", body, updated)
 
     def repo(self, name: str, version: str | None = "1.4.0", later: int = 0) -> Path:
         repo = self.root / name
@@ -54,7 +57,9 @@ class MemoryDriftTests(unittest.TestCase):
             [sys.executable, str(SCRIPT), "--vault", str(self.vault), "--repos-root", str(self.root), "--json", *args],
             capture_output=True, text=True,
         )
-        rows = {row["system"]: row for row in json.loads(done.stdout)["systems"]} if done.stdout else {}
+        notes = json.loads(done.stdout)["notes"] if done.stdout else []
+        self.index = {row["system"]: row for row in notes if row["note"] == "index.md"}
+        rows = {row["system"]: row for row in notes if row["note"] == "hot.md"}
         return done.returncode, rows, done.stdout + done.stderr
 
     def test_current_version_and_few_commits_is_current(self) -> None:
@@ -115,6 +120,28 @@ class MemoryDriftTests(unittest.TestCase):
         self.assertEqual(len(rows), 5)
         self.assertEqual({row["status"] for row in rows.values()}, {"UNKNOWN"})
         self.assertTrue(all(row["reasons"] for row in rows.values()))
+
+    def test_a_stale_index_is_reported_beside_a_current_hot(self) -> None:
+        self.hot("alpha", "Released v1.4.0.")
+        self.note("alpha", "index.md", "Released v1.3.0.")
+        self.repo("alpha")
+        code, rows, _ = self.run_check()
+        self.assertEqual((code, rows["alpha"]["status"], self.index["alpha"]["status"]), (1, "CURRENT", "STALE"))
+
+    def test_each_note_is_counted_from_its_own_date(self) -> None:
+        self.hot("alpha", "Released v1.4.0.", updated="2026-03-01")
+        self.note("alpha", "index.md", "Released v1.4.0.", updated="2026-02-01")
+        self.repo("alpha", later=3)
+        code, rows, _ = self.run_check("--max-commits", "2")
+        self.assertEqual((rows["alpha"]["commits_since"], self.index["alpha"]["commits_since"]), (0, 3))
+        self.assertEqual((code, self.index["alpha"]["status"]), (1, "STALE"))
+
+    def test_a_missing_index_is_unknown(self) -> None:
+        self.hot("alpha", "Released v1.4.0.")
+        self.repo("alpha")
+        code, _, _ = self.run_check()
+        self.assertEqual((code, self.index["alpha"]["status"]), (0, "UNKNOWN"))
+        self.assertEqual(self.index["alpha"]["reasons"], ["no index.md"])
 
     def test_a_proven_stale_reason_beats_a_missing_date(self) -> None:
         self.hot("alpha", "Released v1.3.0.", updated=None)
