@@ -85,6 +85,22 @@ here.
   routing) but does not invent a parallel current-truth store.
 - CodeGraph output is not truth evidence and never feeds promotion (ADR-009).
 
+## Notes that fall behind their repo
+
+`systems/*/hot.md` is authored memory, not a truth surface, but agents read it
+early. In a local vault with the repos checked out next to it, this reports which
+notes have fallen behind:
+
+```bash
+python3 scripts/check-memory-drift.py
+```
+
+`STALE` means the note never mentions the repo's current `VERSION`, or that more
+than 30 commits (`--max-commits`) landed after its `updated` date. `UNKNOWN`
+means the comparison could not be made. `CURRENT` means neither signal fired, not
+that the note is correct. The check compares with the last fetched default
+branch, never edits a note, and exits 1 when anything is stale.
+
 ## Related
 
 - `docs/decision-records/DEC-002-truth-surfaces-ownership.md` — the owning decision.

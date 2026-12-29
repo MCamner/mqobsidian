@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- `scripts/check-memory-drift.py` reports systems whose `hot.md` has fallen
+  behind the repo it describes: the current `VERSION` is never mentioned, or too
+  many commits landed after its `updated` date. What cannot be compared is
+  `UNKNOWN`, never current. Read-only and local; not a CI or release gate.
+
 - New contracts `mq.eval-suite.v1` and `mq.eval-result.v1` for mq-eval, an
   independent test bench for agent results (stage 0 of mq-agent's mq-eval
   roadmap). A suite binds each case to an exact commit, an input hash, an
