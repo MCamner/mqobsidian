@@ -157,13 +157,19 @@ ignore rule if it is missing.
 ## Verify status
 
 ```bash
-codegraph status
+codegraph status --strict
 bash scripts/check-codegraph-stack.sh
 ```
 
 `scripts/check-codegraph-stack.sh` reports the installed version, flags repos
-missing `.codegraph/` or the `.gitignore` entry, and runs `codegraph status`
-where initialized. It does not modify files.
+missing `.codegraph/` or the `.gitignore` entry, and runs
+`codegraph status --strict` where initialized. It does not modify files.
+
+`--strict` exits 1 when the index is unfinished, has pending changes, or misses a
+language that should yield symbols. It accepts an index built by an older
+extraction version (observed at 1.6.7), so the script also warns when CodeGraph
+recommends a reindex. Rebuild such an index with `codegraph index`. An older
+CodeGraph without `--strict` also shows up as a warning.
 
 ## Coverage and unsupported surfaces
 
@@ -184,7 +190,8 @@ For every MQ repo this emits JSON with the indexed languages and counts plus an
 explicit `unsupported_source` list (shell / PowerShell files present on disk but
 not indexed) and a `coverage_status` of `full` or `partial`. Output is
 public-safe: repo basenames only, no machine paths and no `.codegraph/` database
-paths. See `examples/codegraph/stack-coverage.example.json` for the shape.
+paths. `index_up_to_date` is true only when the index is complete, has no pending
+changes and needs no reindex. See `examples/codegraph/stack-coverage.example.json` for the shape.
 
 Rule: a repo whose only unindexed source is shell/PowerShell is `partial`, never
 "fully indexed". Do not treat a green index as complete coverage of a
@@ -205,13 +212,13 @@ task pack states intentions and never names a tool, because **the MCP tool set
 varies by installed version** while the CLI keeps a command per intent. Resolve
 each intention against the surface you actually have.
 
-At CodeGraph 1.5.0 the MCP server exposes a single tool, `codegraph_explore`,
+At CodeGraph 1.6.7 the MCP server exposes a single tool, `codegraph_explore`,
 which answers most of these in one call; the CLI still offers the separate
 commands. Earlier versions exposed more MCP tools, and the CLI's own help still
 refers to a `codegraph_node` MCP tool. Treat the MCP column as an observation
 about one installation, not as a contract.
 
-| Intent | CLI command | MCP at 1.5.0 |
+| Intent | CLI command | MCP at 1.6.7 |
 | --- | --- | --- |
 | Map a task or feature first | `explore` | `codegraph_explore` |
 | Trace an end-to-end path | `explore` | `codegraph_explore` |
@@ -238,8 +245,13 @@ codegraph context "how does context export work"
 codegraph query "generate_context_pack"
 codegraph callers "generate_context_pack"
 codegraph impact "context_pack"
-codegraph affected $(git diff --name-only)
 ```
+
+Do not use `codegraph affected` to choose tests in this repo. It follows
+dependencies in the index, while the tests here load scripts by file path, so it
+can answer "No test files affected" for a script that has tests. At 1.6.7 it
+missed all 28 checked pairs of a script and a test file that names it. Run the
+whole suite instead: `python3 -m unittest discover -s tests`.
 
 ## When to fall back to normal source reads
 

@@ -79,6 +79,21 @@ def status_json(path):
         return None
 
 
+def is_current(status):
+    # reindexRecommended only covers an outdated extraction version, so pending
+    # changes and an unfinished build are checked too. Missing fields count as
+    # not current.
+    index = status.get("index") or {}
+    pending = status.get("pendingChanges")
+    return (
+        bool(pending)
+        and not any(pending.values())
+        and index.get("state") == "complete"
+        and index.get("reindexRecommended") is False
+        and not status.get("rebuildInProgress")
+    )
+
+
 repos = [p for p in os.environ.get("MQ_REPOS", "").split() if p]
 entries = []
 for path in repos:
@@ -103,7 +118,6 @@ for path in repos:
         })
         continue
 
-    idx = st.get("index", {}) or {}
     has_unsupported = any(u["files_on_disk"] > 0 for u in unsupported)
     if has_unsupported:
         parts = [f"{u['files_on_disk']} {u['kind']}" for u in unsupported if u["files_on_disk"]]
@@ -117,7 +131,7 @@ for path in repos:
         "repo": name,
         "indexed": bool(st.get("initialized", True)),
         "last_indexed": st.get("lastIndexed"),
-        "index_up_to_date": not idx.get("reindexRecommended", False),
+        "index_up_to_date": is_current(st),
         "counts": {
             "files": st.get("fileCount"),
             "nodes": st.get("nodeCount"),
@@ -167,7 +181,13 @@ for repo in "${repos[@]}"; do
       echo "WARN: .codegraph/ missing from .gitignore"
     fi
 
-    codegraph status || echo "WARN: codegraph status failed in $repo"
+    codegraph status --strict || echo "WARN: codegraph status --strict failed in $repo"
+
+    # --strict accepts an index built by an older extraction version.
+    status_json="$(codegraph status --json 2>/dev/null || true)"
+    if grep -Eq '"reindexRecommended": *true' <<<"$status_json"; then
+      echo "WARN: reindex recommended in $repo (run: codegraph index)"
+    fi
   else
     echo "Skipping missing repo: $repo"
   fi
