@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- `check-codegraph-stack.sh` no longer calls a stale CodeGraph index current.
+  `--coverage` reports `index_up_to_date` only when the index is complete, has no
+  pending changes and needs no reindex; the report uses `codegraph status
+  --strict` and also warns when a reindex is recommended. The CodeGraph guide no
+  longer recommends `codegraph affected`, which misses tests in this repo.
+
 - `check-sensitive-content.py` detects credential assignments, Bearer tokens
   and IPv4 markers again. Double-escaped regexes silently missed them;
   regression tests now check detection, exit status and file-only reporting.
