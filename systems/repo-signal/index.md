@@ -3,7 +3,7 @@ type: index
 system: repo-signal
 status: active
 tags: [index, system]
-updated: 2026-06-17
+updated: 2026-12-29
 owner:
 links_to: [hot]
 ---
@@ -49,6 +49,7 @@ Navsidan för `repo-signal`: MQ-stackens strukturerade repo-readiness och inspec
 
 ## Recent changes
 
+- 2026-12-29: Version 1.9.0 verifierad mot `8134e92`: 434 tester samt docs-, skill-, exempel- och kontraktkontroller passerar.
 - 2026-06-17: `repo-signal-card.md` och `systems/repo-signal/` skapades som Phase 2 seed.
 
 ## Related systems

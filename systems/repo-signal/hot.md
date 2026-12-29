@@ -4,7 +4,7 @@ system: repo-signal
 status: active
 max_words: 500
 tags: [hot, cache, active-context]
-updated: 2026-06-17
+updated: 2026-12-29
 owner:
 links_to: [index]
 ---
@@ -21,7 +21,7 @@ Ge MQ-stacken strukturerade repo-signaler för readiness, inspection och AI-agen
 
 ## Current status
 
-`repo-signal` är en Python CLI på version 1.4.0. Den producerar analysrapporter, publish-readiness signaler och maskinläsbara JSON-kontrakt för downstream-konsumenter som `mq-agent`, `mq-mcp` och `mqobsidian`.
+`repo-signal` är en Python CLI på version 1.9.0. Verifierat 2026-12-29 mot commit `8134e92`: 434 tester passerar. Den producerar strukturerade repo-signaler; `mq-agent` äger orkestreringen.
 
 ## Active blockers
 
