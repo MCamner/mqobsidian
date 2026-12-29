@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- `check-sensitive-content.py` detects credential assignments, Bearer tokens
+  and IPv4 markers again. Double-escaped regexes silently missed them;
+  regression tests now check detection, exit status and file-only reporting.
+
 - `scripts/check-memory-drift.py` reports `hot.md` and `index.md` notes that have
   fallen behind the repo they describe: the current `VERSION` is never mentioned,
   or too many commits landed after the note's `updated` date. What cannot be compared is

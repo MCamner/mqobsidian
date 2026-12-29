@@ -11,9 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SCAN_DIRS = ["README.md", "docs", "schemas", "templates", "examples"]
 PATTERNS = [
     re.compile(r"sk-[A-Za-z0-9_-]{20,}"),
-    re.compile(r"(?i)(api[_-]?key|token|secret|password)\\s*[:=]"),
-    re.compile(r"(?i)bearer\\s+[A-Za-z0-9._-]+"),
-    re.compile(r"\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b"),
+    re.compile(r"(?i)(api[_-]?key|token|secret|password)\s*[:=]"),
+    re.compile(r"(?i)bearer\s+[A-Za-z0-9._-]+"),
+    re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"),
 ]
 
 
