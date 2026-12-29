@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Report systems whose hot.md has fallen behind the repository it describes.
+"""Report hot.md and index.md notes that have fallen behind their repository.
 
-`agent-views check` in mq-agent compares the compressed views with hot.md. If
-hot.md itself is old, that check stays green. This one compares hot.md with the
-source repo's default branch, as last fetched:
+`agent-views check` in mq-agent compares the compressed views with these notes.
+If a note itself is old, that check stays green. Both are read here because the
+view takes its state from hot.md but its priorities and risks from index.md.
+Each note is compared with the source repo's default branch, as last fetched:
 
-- STALE: hot.md never mentions the repo's current VERSION, or more than
+- STALE: the note never mentions the repo's current VERSION, or more than
   --max-commits commits landed after the note's `updated` date.
 - UNKNOWN: something needed for the comparison is missing. Never read as current.
 - CURRENT: neither signal fired. It does not mean the note is correct.
@@ -13,7 +14,7 @@ source repo's default branch, as last fetched:
 Read-only: it never fetches and never edits a note. It is not a CI or release
 gate, because systems/ is gitignored and the source repos are local checkouts.
 
-Exit: 0 nothing stale, 1 at least one stale system, 2 bad usage.
+Exit: 0 nothing stale, 1 at least one stale note, 2 bad usage.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MAX_COMMITS = 30
+NOTES = ("hot.md", "index.md")
 
 
 def _git(repo: Path, *args: str) -> str | None:
@@ -55,25 +57,25 @@ def _mentions(note: str, version: str) -> bool:
     return re.search(rf"(?<![\d.]){re.escape(version)}(?!\.?\d)", note) is not None
 
 
-def inspect(system: Path, repos_root: Path, max_commits: int) -> dict[str, Any]:
+def inspect(system: Path, note_name: str, repos_root: Path, max_commits: int) -> dict[str, Any]:
     row: dict[str, Any] = {
-        "system": system.name, "status": "UNKNOWN", "version": None,
+        "system": system.name, "note": note_name, "status": "UNKNOWN", "version": None,
         "updated": None, "commits_since": None, "reasons": [],
     }
     unknown: list[str] = []
     stale: list[str] = []
     row["reasons"] = unknown
 
-    hot = system / "hot.md"
-    if not hot.is_file():
-        unknown.append("no hot.md")
+    path = system / note_name
+    if not path.is_file():
+        unknown.append(f"no {note_name}")
         return row
-    note = hot.read_text(encoding="utf-8")
+    note = path.read_text(encoding="utf-8")
     updated = _updated(note)
     if updated:
         row["updated"] = updated.isoformat()
     else:
-        unknown.append("hot.md has no valid `updated` date")
+        unknown.append("no valid `updated` date")
 
     repo = repos_root / system.name
     if not (repo / ".git").exists():
@@ -122,16 +124,17 @@ def main(argv: list[str] | None = None) -> int:
     repos_root = args.repos_root.expanduser().resolve() if args.repos_root else vault.parent
 
     rows = [
-        inspect(path, repos_root, args.max_commits)
+        inspect(path, note_name, repos_root, args.max_commits)
         for path in sorted((vault / "systems").iterdir())
         if path.is_dir()
+        for note_name in NOTES
     ]
     if args.json:
-        print(json.dumps({"max_commits": args.max_commits, "systems": rows}, indent=2))
+        print(json.dumps({"max_commits": args.max_commits, "notes": rows}, indent=2))
     else:
         for row in rows:
             detail = "; ".join(row["reasons"]) or f"{row['commits_since']} commits since {row['updated']}"
-            print(f"{row['status']:<8} {row['system']:<18} {detail}")
+            print(f"{row['status']:<8} {row['system']:<18} {row['note']:<9} {detail}")
         counts = {name: sum(row["status"] == name for row in rows) for name in ("STALE", "UNKNOWN", "CURRENT")}
         print(", ".join(f"{number} {name.lower()}" for name, number in counts.items()))
     return 1 if any(row["status"] == "STALE" for row in rows) else 0
